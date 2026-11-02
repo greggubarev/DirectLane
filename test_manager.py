@@ -2,6 +2,7 @@ import importlib.machinery
 import importlib.util
 from pathlib import Path
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
@@ -14,6 +15,15 @@ loader.exec_module(app)
 
 
 class DomainTests(unittest.TestCase):
+    def test_paste_uses_physical_v_key_with_any_layout(self):
+        events = []
+        widget = SimpleNamespace(event_generate=events.append)
+        self.assertEqual(app.paste_on_any_layout(SimpleNamespace(keycode=86, state=0x4, widget=widget)), "break")
+        self.assertEqual(events, ["<<Paste>>"])
+        self.assertIsNone(app.paste_on_any_layout(SimpleNamespace(keycode=86, state=0, widget=widget)))
+        self.assertIsNone(app.paste_on_any_layout(SimpleNamespace(keycode=67, state=0x4, widget=widget)))
+        self.assertEqual(events, ["<<Paste>>"])
+
     def test_catalog_search_finds_both_languages_and_domain(self):
         catalog = app.load_catalog()
         self.assertGreaterEqual(len(catalog), 40)

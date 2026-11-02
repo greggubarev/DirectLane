@@ -75,6 +75,13 @@ def tr(message, **kwargs):
     return (RU.get(message, message) if LANG == "ru" else message).format(**kwargs)
 
 
+def paste_on_any_layout(event):
+    """Handle the physical V key when a non-Latin keyboard layout is active."""
+    if event.keycode == 86 and event.state & 0x4:
+        event.widget.event_generate("<<Paste>>")
+        return "break"
+
+
 def load_catalog():
     entries = json.loads(CATALOG_PATH.read_text(encoding="utf-8"))
     return {item["domain"]: item for item in entries}
@@ -292,6 +299,7 @@ class Window:
         entry = ttk.Entry(row, textvariable=self.domain_value)
         entry.pack(side="left", fill="x", expand=True)
         entry.bind("<Return>", lambda _: self.add())
+        entry.bind("<Control-KeyPress>", paste_on_any_layout)
         self.add_button = ttk.Button(row, command=self.add)
         self.add_button.pack(side="left", padx=(8, 0))
         tabs = ttk.Notebook(outer)
@@ -325,7 +333,9 @@ class Window:
         self.catalog_search_label.pack(anchor="w")
         self.catalog_search_value = tk.StringVar()
         self.catalog_search_value.trace_add("write", lambda *_: self.render_catalog())
-        ttk.Entry(popular, textvariable=self.catalog_search_value).pack(fill="x", pady=(3, 8))
+        catalog_entry = ttk.Entry(popular, textvariable=self.catalog_search_value)
+        catalog_entry.pack(fill="x", pady=(3, 8))
+        catalog_entry.bind("<Control-KeyPress>", paste_on_any_layout)
         self.catalog_tree = ttk.Treeview(popular, columns=("site", "domain"), show="headings")
         self.catalog_tree.column("site", width=300)
         self.catalog_tree.column("domain", width=320)

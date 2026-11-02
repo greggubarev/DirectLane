@@ -23,8 +23,8 @@ DirectLane узнаёт текущие IPv4-адреса сайта через D
 
 Скачайте нужный архив на [странице выпусков](https://github.com/greggubarev/DirectLane/releases):
 
-- `DirectLane-v0.1.1-windows-portable.zip`: распакуйте архив целиком и запустите `DirectLane/DirectLane.exe`.
-- `DirectLane-v0.1.1-windows-single-file.zip`: распакуйте и запустите `DirectLane.exe`. Эта версия может запускаться дольше.
+- `DirectLane-v0.1.2-windows-portable.zip`: распакуйте архив целиком и запустите `DirectLane/DirectLane.exe`.
+- `DirectLane-v0.1.2-windows-single-file.zip`: распакуйте и запустите `DirectLane.exe`. Эта версия может запускаться дольше.
 
 Windows запросит права администратора для изменения маршрутов. Список доменов хранится в `%LOCALAPPDATA%\DirectLane\domains.json` и не входит в архив. По умолчанию интерфейс на английском; переключатель на русский находится вверху окна. В каталоге 42 сайта, их можно искать по названию или домену.
 
@@ -77,8 +77,8 @@ These are possible use cases, not a compatibility guarantee. The VPN client must
 
 Get an archive from [Releases](https://github.com/greggubarev/DirectLane/releases):
 
-- `DirectLane-v0.1.1-windows-portable.zip`: extract the whole archive and run `DirectLane/DirectLane.exe`.
-- `DirectLane-v0.1.1-windows-single-file.zip`: extract and run `DirectLane.exe`. This version may start more slowly.
+- `DirectLane-v0.1.2-windows-portable.zip`: extract the whole archive and run `DirectLane/DirectLane.exe`.
+- `DirectLane-v0.1.2-windows-single-file.zip`: extract and run `DirectLane.exe`. This version may start more slowly.
 
 Windows asks for administrator rights to change routes. The domain list is stored in `%LOCALAPPDATA%\DirectLane\domains.json` and is not included in the archive. The interface starts in English; use the switch at the top of the window to select Russian. The catalog has 42 sites and can be searched by name or domain.
 
