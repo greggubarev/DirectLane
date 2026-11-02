@@ -11,9 +11,10 @@ import sys
 import tempfile
 import threading
 import tkinter as tk
-from tkinter import messagebox, ttk
+from tkinter import filedialog, messagebox, ttk
 from urllib.parse import urlsplit
 
+import app_routing
 
 APP_DIR = Path(sys.executable).resolve().parent if getattr(sys, "frozen", False) else Path(__file__).resolve().parent
 DATA_DIR = Path(os.environ.get("LOCALAPPDATA", APP_DIR)) / "DirectLane"
@@ -68,6 +69,22 @@ RU = {
     "Select a domain to see its addresses.": "Выберите домен, чтобы увидеть его адреса.",
     "Website address": "Адрес сайта",
     "Could not open the app": "Не удалось открыть программу",
+    "Applications": "Приложения",
+    "Installed program (.exe)": "Установленная программа (.exe)",
+    "Select program": "Выбрать программу",
+    "Remove program": "Удалить программу",
+    "Apply app rules": "Применить правила приложений",
+    "Program": "Программа",
+    "Executable path": "Путь к программе",
+    "Saved": "Сохранено",
+    "Select an installed program. Its traffic will use the regular adapter.": "Выберите установленную программу. Её трафик пойдёт через обычный адаптер.",
+    "VPN Kill Switch can block direct traffic. DNS may still use the VPN.": "Kill Switch VPN может блокировать прямой трафик. DNS может оставаться внутри VPN.",
+    "Rule saved for {name}. Check its external IP.": "Правило для {name} сохранено. Проверьте его внешний IP.",
+    "Rule removed for {name}.": "Правило для {name} удалено.",
+    "Rules sent to routing engine. Check external IP.": "Правила переданы сетевому компоненту. Проверьте внешний IP.",
+    "Select an existing .exe file.": "Выберите существующий файл .exe.",
+    "Routing engine settings have an unknown format.": "Неизвестный формат настроек сетевого компонента.",
+    "Another routing engine instance is running. Close it before applying rules.": "Запущен другой экземпляр сетевого компонента. Закройте его перед применением правил.",
 }
 
 
@@ -268,7 +285,7 @@ class Window:
         global LANG
         LANG = load_state().get("language", "en")
         self.root = root
-        self.root.geometry("790x560")
+        self.root.geometry("860x600")
         self.root.minsize(670, 470)
         self.events = queue.Queue()
         self.busy = False
@@ -306,9 +323,11 @@ class Window:
         tabs.pack(fill="both", expand=True, pady=(14, 0))
         main = ttk.Frame(tabs, padding=10)
         popular = ttk.Frame(tabs, padding=10)
+        programs = ttk.Frame(tabs, padding=10)
         old = ttk.Frame(tabs, padding=10)
         tabs.add(main)
         tabs.add(popular)
+        tabs.add(programs)
         tabs.add(old)
         self.tabs = tabs
         self.domains = ttk.Treeview(main, columns=("ips", "status"), show="headings", height=8)
@@ -343,6 +362,22 @@ class Window:
         self.catalog_tree.bind("<Double-1>", lambda _: self.add_from_catalog())
         self.catalog_button = ttk.Button(popular, command=self.add_from_catalog)
         self.catalog_button.pack(anchor="w", pady=(8, 0))
+        self.apps_intro = ttk.Label(programs, wraplength=750)
+        self.apps_intro.pack(anchor="w", pady=(0, 8))
+        self.apps_tree = ttk.Treeview(programs, columns=("name", "path"), show="headings")
+        self.apps_tree.column("name", width=170)
+        self.apps_tree.column("path", width=550)
+        self.apps_tree.pack(fill="both", expand=True)
+        app_actions = ttk.Frame(programs)
+        app_actions.pack(fill="x", pady=(8, 4))
+        self.app_add_button = ttk.Button(app_actions, command=self.choose_app)
+        self.app_add_button.pack(side="left")
+        self.app_remove_button = ttk.Button(app_actions, command=self.remove_app)
+        self.app_remove_button.pack(side="left", padx=8)
+        self.app_apply_button = ttk.Button(app_actions, command=self.apply_app_rules)
+        self.app_apply_button.pack(side="right")
+        self.apps_note = ttk.Label(programs, wraplength=750)
+        self.apps_note.pack(anchor="w", pady=(5, 0))
         self.old_intro = ttk.Label(old)
         self.old_intro.pack(anchor="w", pady=(0, 8))
         self.existing_tree = ttk.Treeview(old, columns=("network", "gateway"), show="headings")
@@ -362,7 +397,8 @@ class Window:
         self.add_button.configure(text=tr("Add"))
         self.tabs.tab(0, text=tr("My domains"))
         self.tabs.tab(1, text=tr("Popular sites"))
-        self.tabs.tab(2, text=tr("Existing routes"))
+        self.tabs.tab(2, text=tr("Applications"))
+        self.tabs.tab(3, text=tr("Existing routes"))
         self.domains.heading("ips", text=tr("Domain / addresses"))
         self.domains.heading("status", text=tr("Status"))
         self.update_button.configure(text=tr("Refresh selected IPs"))
@@ -374,6 +410,14 @@ class Window:
         self.catalog_tree.heading("domain", text=tr("Domain"))
         self.catalog_button.configure(text=tr("+ Add selected site"))
         self.render_catalog()
+        self.apps_intro.configure(text=tr("Select an installed program. Its traffic will use the regular adapter."))
+        self.apps_tree.heading("name", text=tr("Program"))
+        self.apps_tree.heading("path", text=tr("Executable path"))
+        self.app_add_button.configure(text=tr("Select program"))
+        self.app_remove_button.configure(text=tr("Remove program"))
+        self.app_apply_button.configure(text=tr("Apply app rules"))
+        self.apps_note.configure(text=tr("VPN Kill Switch can block direct traffic. DNS may still use the VPN."))
+        self.render_apps(load_state())
         self.old_intro.configure(text=tr("These routes were created outside DirectLane and are shown for reference."))
         self.existing_tree.heading("network", text=tr("Network"))
         self.existing_tree.heading("gateway", text=tr("Gateway"))
@@ -401,7 +445,7 @@ class Window:
             return
         self.busy = True
         self.status.set(tr("Checking addresses and routes..."))
-        for button in (self.add_button, self.update_button, self.delete_button, self.reload_button, self.catalog_button):
+        for button in self.buttons():
             button.configure(state="disabled")
 
         def worker():
@@ -416,7 +460,7 @@ class Window:
             while True:
                 done, value, error = self.events.get_nowait()
                 self.busy = False
-                for button in (self.add_button, self.update_button, self.delete_button, self.reload_button, self.catalog_button):
+                for button in self.buttons():
                     button.configure(state="normal")
                 if error:
                     self.status.set(tr("Error: {error}", error=error.splitlines()[-1]))
@@ -432,6 +476,48 @@ class Window:
             return load_state(), run_bridge("Snapshot")
         self.start(work, lambda value: self.render(*value, notice=notice))
 
+    def buttons(self):
+        return (self.add_button, self.update_button, self.delete_button, self.reload_button,
+                self.catalog_button, self.app_add_button, self.app_remove_button,
+                self.app_apply_button)
+
+    def render_apps(self, state):
+        selected = self.apps_tree.selection()
+        self.apps_tree.delete(*self.apps_tree.get_children())
+        for path in sorted(state.get("apps", {}), key=str.casefold):
+            self.apps_tree.insert("", "end", iid=path, values=(Path(path).name, path))
+        if selected and self.apps_tree.exists(selected[0]):
+            self.apps_tree.selection_set(selected[0])
+
+    def choose_app(self):
+        path = filedialog.askopenfilename(title=tr("Installed program (.exe)"),
+                                          initialdir=os.environ.get("ProgramFiles", "C:\\Program Files"),
+                                          filetypes=[("EXE", "*.exe")])
+        if path:
+            self.start(lambda: self._change_app(path, remove=False),
+                       lambda notice: self.reload(notice))
+
+    def remove_app(self):
+        selected = self.apps_tree.selection()
+        if selected:
+            self.start(lambda: self._change_app(selected[0], remove=True),
+                       lambda notice: self.reload(notice))
+
+    def _change_app(self, path, remove):
+        state = load_state()
+        if remove:
+            app_routing.remove_app(state, path)
+        else:
+            app_routing.add_app(state, path)
+        save_state(state)
+        app_routing.sync_rules(state, run_bridge("Snapshot"))
+        message = "Rule removed for {name}." if remove else "Rule saved for {name}. Check its external IP."
+        return tr(message, name=Path(path).name)
+
+    def apply_app_rules(self):
+        self.start(lambda: app_routing.sync_rules(load_state(), run_bridge("Snapshot")),
+                   lambda _: self.reload(tr("Rules sent to routing engine. Check external IP.")))
+
     def render(self, state, snapshot, notice=""):
         selected = self.selected_domain()
         self.snapshot = snapshot
@@ -444,6 +530,7 @@ class Window:
         if selected in self.domains.get_children():
             self.domains.selection_set(selected)
         self.show_details()
+        self.render_apps(state)
         self.existing_tree.delete(*self.existing_tree.get_children())
         owned = {ip + "/32" for ip in state["routes"]}
         for route in sorted(snapshot["routes"], key=lambda item: item["prefix"]):
@@ -503,7 +590,9 @@ def main():
     if len(sys.argv) == 3 and sys.argv[1] == "--self-check":
         report = {"catalog_entries": len(load_catalog()),
                   "gateway": run_bridge("Snapshot")["gateway"],
-                  "bridge_present": BRIDGE.is_file()}
+                  "bridge_present": BRIDGE.is_file(),
+                  "engine_archive_valid": app_routing.ENGINE_ZIP.is_file() and
+                  app_routing.hashlib.sha256(app_routing.ENGINE_ZIP.read_bytes()).hexdigest() == app_routing.ENGINE_ZIP_SHA256}
         Path(sys.argv[2]).write_text(json.dumps(report), encoding="utf-8")
         return
     if not ctypes.windll.shell32.IsUserAnAdmin():

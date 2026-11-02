@@ -1,5 +1,11 @@
 # История изменений / Changelog
 
+## 0.2.0-rc.1 — 2026-11-03
+
+- Добавлена вкладка для выбора установленных программ по `.exe`, просмотра и удаления правил обхода VPN.
+- Сетевой механизм для маршрутизации приложений включён в сборку DirectLane; отдельная установка не требуется.
+- Правила сайтов и приложений хранятся раздельно; список сайтов и пользовательские правила сетевого компонента сохраняются.
+
 ## 0.1.2 — 2026-11-03
 
 - Исправлена вставка через `Ctrl+V` в поле адреса и поиске по каталогу при русской раскладке.
@@ -14,6 +20,12 @@
 - Первый выпуск: обход VPN для выбранных сайтов через маршруты IPv4, каталог, обновление адресов и интерфейс на двух языках.
 
 ## English
+
+### 0.2.0-rc.1 — 2026-11-03
+
+- Added an Applications tab to select installed `.exe` files, view rules, and remove application bypass rules.
+- The application routing engine is bundled with DirectLane; no separate installation is required.
+- Website and application rules are stored separately; existing websites and unrelated engine rules are preserved.
 
 ### 0.1.2 — 2026-11-03
 
