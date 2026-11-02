@@ -72,6 +72,16 @@ RU = {
     "Applications": "Приложения",
     "Installed program (.exe)": "Установленная программа (.exe)",
     "Select program": "Выбрать программу",
+    "Running programs": "Запущенные программы",
+    "Find a running program": "Поиск запущенной программы",
+    "Show background processes": "Показать фоновые процессы",
+    "Processes": "Процессы",
+    "Window": "Окно",
+    "Choose selected": "Выбрать отмеченную",
+    "Browse .exe": "Обзор .exe",
+    "Refresh list": "Обновить список",
+    "Finding running programs...": "Ищу запущенные программы...",
+    "Could not list running programs.": "Не удалось получить список запущенных программ.",
     "Remove program": "Удалить программу",
     "Apply app rules": "Применить правила приложений",
     "Program": "Программа",
@@ -440,11 +450,11 @@ class Window:
         if selected and self.catalog_tree.exists(selected[0]):
             self.catalog_tree.selection_set(selected[0])
 
-    def start(self, operation, done):
+    def start(self, operation, done, status=None):
         if self.busy:
             return
         self.busy = True
-        self.status.set(tr("Checking addresses and routes..."))
+        self.status.set(tr(status or "Checking addresses and routes..."))
         for button in self.buttons():
             button.configure(state="disabled")
 
@@ -490,12 +500,90 @@ class Window:
             self.apps_tree.selection_set(selected[0])
 
     def choose_app(self):
-        path = filedialog.askopenfilename(title=tr("Installed program (.exe)"),
-                                          initialdir=os.environ.get("ProgramFiles", "C:\\Program Files"),
-                                          filetypes=[("EXE", "*.exe")])
-        if path:
+        self.start(app_routing.list_running_programs, self.show_running_picker,
+                   status="Finding running programs...")
+
+    def show_running_picker(self, rows):
+        picker = tk.Toplevel(self.root)
+        picker.title(tr("Running programs"))
+        picker.geometry("1000x560")
+        picker.minsize(720, 420)
+        picker.transient(self.root)
+        picker.grab_set()
+        body = ttk.Frame(picker, padding=12)
+        body.pack(fill="both", expand=True)
+        ttk.Label(body, text=tr("Find a running program")).pack(anchor="w")
+        search = tk.StringVar(master=picker)
+        search_entry = ttk.Entry(body, textvariable=search)
+        search_entry.pack(fill="x", pady=(4, 8))
+        search_entry.bind("<Control-KeyPress>", paste_on_any_layout)
+        show_background = tk.BooleanVar(master=picker, value=False)
+        ttk.Checkbutton(body, text=tr("Show background processes"), variable=show_background).pack(anchor="w", pady=(0, 8))
+        table_frame = ttk.Frame(body)
+        table_frame.pack(fill="both", expand=True)
+        tree = ttk.Treeview(table_frame, columns=("name", "count", "title", "path"), show="headings")
+        for column, heading, width in (("name", "Program", 180), ("count", "Processes", 80),
+                                       ("title", "Window", 270), ("path", "Executable path", 430)):
+            tree.heading(column, text=tr(heading))
+            tree.column(column, width=width, minwidth=60)
+        tree.pack(side="left", fill="both", expand=True)
+        scrollbar = ttk.Scrollbar(table_frame, orient="vertical", command=tree.yview)
+        scrollbar.pack(side="right", fill="y")
+        tree.configure(yscrollcommand=scrollbar.set)
+
+        def render_rows(*_):
+            selected = tree.selection()
+            selected_path = rows[int(selected[0])]["path"] if selected and int(selected[0]) < len(rows) else None
+            tree.delete(*tree.get_children())
+            query = search.get().strip().casefold()
+            for index, item in enumerate(rows):
+                if not show_background.get() and not item["title"]:
+                    continue
+                if query and not any(query in str(item[key]).casefold() for key in ("name", "title", "path")):
+                    continue
+                tree.insert("", "end", iid=str(index),
+                            values=(item["name"], len(item["pids"]), item["title"], item["path"]))
+                if item["path"] == selected_path:
+                    tree.selection_set(str(index))
+
+        search.trace_add("write", render_rows)
+        show_background.trace_add("write", render_rows)
+        render_rows()
+
+        def add_path(path):
+            picker.destroy()
             self.start(lambda: self._change_app(path, remove=False),
                        lambda notice: self.reload(notice))
+
+        def choose_selected(*_):
+            selected = tree.selection()
+            if selected:
+                add_path(rows[int(selected[0])]["path"])
+
+        def browse():
+            path = filedialog.askopenfilename(parent=picker, title=tr("Installed program (.exe)"),
+                                              initialdir=os.environ.get("ProgramFiles", "C:\\Program Files"),
+                                              filetypes=[("EXE", "*.exe")])
+            if path:
+                add_path(path)
+
+        def refresh():
+            nonlocal rows
+            try:
+                tree.selection_remove(*tree.selection())
+                rows = app_routing.list_running_programs()
+                render_rows()
+            except Exception as exc:
+                messagebox.showerror(tr("Could not complete the action"), str(exc), parent=picker)
+
+        actions = ttk.Frame(body)
+        actions.pack(fill="x", pady=(10, 0))
+        ttk.Button(actions, text=tr("Browse .exe"), command=browse).pack(side="left")
+        ttk.Button(actions, text=tr("Refresh list"), command=refresh).pack(side="left", padx=8)
+        ttk.Button(actions, text=tr("Choose selected"), command=choose_selected).pack(side="right")
+        tree.bind("<Double-1>", choose_selected)
+        picker.bind("<Return>", choose_selected)
+        search_entry.focus_set()
 
     def remove_app(self):
         selected = self.apps_tree.selection()

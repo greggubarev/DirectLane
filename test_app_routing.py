@@ -7,6 +7,18 @@ import app_routing
 
 
 class ApplicationRoutingTests(unittest.TestCase):
+    def test_running_programs_group_by_executable_and_prioritize_windows(self):
+        records = [
+            {"Name": "browser.exe", "ProcessId": 12, "ExecutablePath": "C:\\Apps\\browser.exe", "MainWindowTitle": ""},
+            {"Name": "browser.exe", "ProcessId": 13, "ExecutablePath": "C:\\Apps\\BROWSER.exe", "MainWindowTitle": "Browser"},
+            {"Name": "worker.exe", "ProcessId": 14, "ExecutablePath": "C:\\Apps\\worker.exe", "MainWindowTitle": ""},
+            {"Name": "TrafikRuler.exe", "ProcessId": 15, "ExecutablePath": "C:\\Apps\\TrafikRuler.exe", "MainWindowTitle": ""},
+        ]
+        rows = app_routing.group_running_programs(records)
+        self.assertEqual([row["name"] for row in rows], ["browser.exe", "worker.exe"])
+        self.assertEqual(rows[0]["pids"], [12, 13])
+        self.assertEqual(rows[0]["title"], "Browser")
+
     def test_add_and_remove_app_preserves_rule_identity(self):
         with tempfile.TemporaryDirectory() as directory:
             exe = Path(directory) / "Browser.exe"
