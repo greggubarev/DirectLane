@@ -1,15 +1,10 @@
 # История изменений / Changelog
 
-## 0.2.0-rc.2 — 2026-11-03
+## 0.2.0-rc.3 — 2026-11-03
 
-- Добавлен выбор программы из списка запущенных процессов с поиском по названию, заголовку окна и пути.
-- Несколько процессов одного `.exe` объединены. Фоновые процессы показываются по запросу; выбор файла `.exe` сохранён для закрытых программ.
-
-## 0.2.0-rc.1 — 2026-11-03
-
-- Добавлена вкладка для выбора установленных программ по `.exe`, просмотра и удаления правил обхода VPN.
-- Сетевой механизм для маршрутизации приложений включён в сборку DirectLane; отдельная установка не требуется.
-- Правила сайтов и приложений хранятся раздельно; список сайтов и пользовательские правила сетевого компонента сохраняются.
+- Обход для приложений перенесён в процесс DirectLane. Отдельный `TrafikRuler.exe` и .NET больше не используются.
+- Правила для запущенных программ применяются через WinDivert для TCP/UDP по IPv4 и IPv6; сохранён выбор программы из списка процессов.
+- Добавлена вкладка приложений и выбор из списка запущенных программ с поиском по названию, окну и пути. Несколько процессов одного `.exe` объединены; закрытую программу можно выбрать по файлу.
 
 ## 0.1.2 — 2026-11-03
 
@@ -26,16 +21,11 @@
 
 ## English
 
-### 0.2.0-rc.2 — 2026-11-03
+### 0.2.0-rc.3 — 2026-11-03
 
-- Added a running-program picker with search by name, window title, and path.
-- Grouped processes sharing an `.exe`, added an option to show background processes, and kept file browsing for programs that are not running.
-
-### 0.2.0-rc.1 — 2026-11-03
-
-- Added an Applications tab to select installed `.exe` files, view rules, and remove application bypass rules.
-- The application routing engine is bundled with DirectLane; no separate installation is required.
-- Website and application rules are stored separately; existing websites and unrelated engine rules are preserved.
+- Moved application routing into the DirectLane process. A separate `TrafikRuler.exe` and .NET are no longer used.
+- Running-program rules use WinDivert for TCP/UDP over IPv4 and IPv6; the process picker remains available.
+- Added an Applications tab and a running-program picker with search by name, window title, and path. Processes sharing an `.exe` are grouped; closed programs can be selected by file.
 
 ### 0.1.2 — 2026-11-03
 

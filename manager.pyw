@@ -5,11 +5,13 @@ import os
 from pathlib import Path
 import queue
 import re
+import shutil
 import socket
 import subprocess
 import sys
 import tempfile
 import threading
+import time
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 from urllib.parse import urlsplit
@@ -88,13 +90,14 @@ RU = {
     "Executable path": "Путь к программе",
     "Saved": "Сохранено",
     "Select an installed program. Its traffic will use the regular adapter.": "Выберите установленную программу. Её трафик пойдёт через обычный адаптер.",
-    "VPN Kill Switch can block direct traffic. DNS may still use the VPN.": "Kill Switch VPN может блокировать прямой трафик. DNS может оставаться внутри VPN.",
+    "Keep DirectLane open. VPN Kill Switch can block direct traffic; DNS may still use the VPN.": "Оставьте DirectLane открытым. Kill Switch VPN может блокировать прямой трафик; DNS может оставаться внутри VPN.",
     "Rule saved for {name}. Check its external IP.": "Правило для {name} сохранено. Проверьте его внешний IP.",
     "Rule removed for {name}.": "Правило для {name} удалено.",
-    "Rules sent to routing engine. Check external IP.": "Правила переданы сетевому компоненту. Проверьте внешний IP.",
+    "Rules applied. Keep DirectLane open and check the program's external IP.": "Правила применены. Оставьте DirectLane открытым и проверьте внешний IP программы.",
     "Select an existing .exe file.": "Выберите существующий файл .exe.",
     "Routing engine settings have an unknown format.": "Неизвестный формат настроек сетевого компонента.",
     "Another routing engine instance is running. Close it before applying rules.": "Запущен другой экземпляр сетевого компонента. Закройте его перед применением правил.",
+    "DirectLane is already running.": "DirectLane уже запущен.",
 }
 
 
@@ -295,6 +298,7 @@ class Window:
         global LANG
         LANG = load_state().get("language", "en")
         self.root = root
+        self.root.protocol("WM_DELETE_WINDOW", self.close)
         self.root.geometry("860x600")
         self.root.minsize(670, 470)
         self.events = queue.Queue()
@@ -426,7 +430,7 @@ class Window:
         self.app_add_button.configure(text=tr("Select program"))
         self.app_remove_button.configure(text=tr("Remove program"))
         self.app_apply_button.configure(text=tr("Apply app rules"))
-        self.apps_note.configure(text=tr("VPN Kill Switch can block direct traffic. DNS may still use the VPN."))
+        self.apps_note.configure(text=tr("Keep DirectLane open. VPN Kill Switch can block direct traffic; DNS may still use the VPN."))
         self.render_apps(load_state())
         self.old_intro.configure(text=tr("These routes were created outside DirectLane and are shown for reference."))
         self.existing_tree.heading("network", text=tr("Network"))
@@ -483,8 +487,14 @@ class Window:
 
     def reload(self, notice=""):
         def work():
-            return load_state(), run_bridge("Snapshot")
+            state, snapshot = load_state(), run_bridge("Snapshot")
+            app_routing.sync_rules(state, snapshot)
+            return state, snapshot
         self.start(work, lambda value: self.render(*value, notice=notice))
+
+    def close(self):
+        app_routing.ROUTER.stop()
+        self.root.destroy()
 
     def buttons(self):
         return (self.add_button, self.update_button, self.delete_button, self.reload_button,
@@ -604,7 +614,7 @@ class Window:
 
     def apply_app_rules(self):
         self.start(lambda: app_routing.sync_rules(load_state(), run_bridge("Snapshot")),
-                   lambda _: self.reload(tr("Rules sent to routing engine. Check external IP.")))
+                   lambda _: self.reload(tr("Rules applied. Keep DirectLane open and check the program's external IP.")))
 
     def render(self, state, snapshot, notice=""):
         selected = self.selected_domain()
@@ -679,8 +689,7 @@ def main():
         report = {"catalog_entries": len(load_catalog()),
                   "gateway": run_bridge("Snapshot")["gateway"],
                   "bridge_present": BRIDGE.is_file(),
-                  "engine_archive_valid": app_routing.ENGINE_ZIP.is_file() and
-                  app_routing.hashlib.sha256(app_routing.ENGINE_ZIP.read_bytes()).hexdigest() == app_routing.ENGINE_ZIP_SHA256}
+                  "in_process_router": True}
         Path(sys.argv[2]).write_text(json.dumps(report), encoding="utf-8")
         return
     if not ctypes.windll.shell32.IsUserAnAdmin():
@@ -688,6 +697,41 @@ def main():
         result = ctypes.windll.shell32.ShellExecuteW(None, "runas", sys.executable, params, str(APP_DIR), 1)
         if result <= 32:
             raise SystemExit("Для управления маршрутами нужны права администратора.")
+        return
+    if len(sys.argv) == 3 and sys.argv[1] == "--routing-smoke":
+        target = shutil.which("curl.exe")
+        if not target:
+            raise SystemExit("curl.exe is unavailable.")
+
+        def external_ip():
+            result = subprocess.run([target, "--ipv4", "--silent", "--show-error", "--max-time", "12",
+                                     "https://api.ipify.org"], capture_output=True, text=True, timeout=15)
+            return {"exit_code": result.returncode, "address": result.stdout.strip(), "error": result.stderr.strip()}
+
+        report = {"vpn": external_ip()}
+        try:
+            snapshot = run_bridge("Snapshot")
+            app_routing.ROUTER.configure({target: "smoke"}, snapshot["interface_index"],
+                                         snapshot["interface_ip"], snapshot.get("interface_ip6"))
+            time.sleep(0.5)
+            report["direct"] = external_ip()
+            report["translated_packets"] = app_routing.ROUTER.stats["outbound_rewritten"]
+            report["restored_packets"] = app_routing.ROUTER.stats["inbound_rewritten"]
+            report["error"] = app_routing.ROUTER.last_error
+        finally:
+            app_routing.ROUTER.stop()
+            Path(sys.argv[2]).write_text(json.dumps(report), encoding="utf-8")
+        return
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.CreateMutexW.argtypes = (ctypes.c_void_p, ctypes.c_bool, ctypes.c_wchar_p)
+    kernel32.CreateMutexW.restype = ctypes.c_void_p
+    kernel32.CloseHandle.argtypes = (ctypes.c_void_p,)
+    mutex = kernel32.CreateMutexW(None, False, "Local\\DirectLaneSingleInstance")
+    if not mutex:
+        raise OSError(ctypes.get_last_error(), "Could not create the app lock.")
+    if ctypes.get_last_error() == 183:
+        messagebox.showinfo("DirectLane", tr("DirectLane is already running."))
+        kernel32.CloseHandle(mutex)
         return
     root = tk.Tk()
     if ICON_PATH.is_file():
@@ -697,8 +741,13 @@ def main():
     except Exception as exc:
         messagebox.showerror(tr("Could not open the app"), str(exc))
         root.destroy()
+        kernel32.CloseHandle(mutex)
         return
-    root.mainloop()
+    try:
+        root.mainloop()
+    finally:
+        app_routing.ROUTER.stop()
+        kernel32.CloseHandle(mutex)
 
 
 if __name__ == "__main__":

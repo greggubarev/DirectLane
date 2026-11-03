@@ -16,6 +16,12 @@ if ($Action -eq 'Snapshot') {
     if ($defaults.Count -ne 1) { throw 'Expected exactly one active physical internet gateway.' }
     $default = $defaults[0]
     $adapter = Get-NetAdapter -InterfaceIndex $default.InterfaceIndex
+    $address = @(Get-NetIPAddress -AddressFamily IPv4 -InterfaceIndex $default.InterfaceIndex |
+        Where-Object { $_.AddressState -eq 'Preferred' -and $_.IPAddress -notlike '169.254.*' } |
+        Sort-Object SkipAsSource)
+    if ($address.Count -lt 1) { throw 'The physical adapter has no IPv4 address.' }
+    $address6 = @(Get-NetIPAddress -AddressFamily IPv6 -InterfaceIndex $default.InterfaceIndex |
+        Where-Object { $_.AddressState -eq 'Preferred' -and $_.PrefixLength -lt 128 -and $_.IPAddress -notlike 'fe80:*' })
     $routes = @(Get-NetRoute -AddressFamily IPv4 -PolicyStore ActiveStore | ForEach-Object {
         [ordered]@{
             prefix=[string]$_.DestinationPrefix
@@ -29,6 +35,8 @@ if ($Action -eq 'Snapshot') {
         interface_index=[int]$default.InterfaceIndex
         interface_guid=[string]$adapter.InterfaceGuid
         interface_name=[string]$adapter.Name
+        interface_ip=[string]$address[0].IPAddress
+        interface_ip6=$(if ($address6.Count) { [string]$address6[0].IPAddress } else { $null })
         routes=$routes
     } | ConvertTo-Json -Depth 5 -Compress
     exit 0

@@ -23,8 +23,8 @@ DirectLane узнаёт текущие IPv4-адреса сайта через D
 
 Скачайте нужный архив на [странице выпусков](https://github.com/greggubarev/DirectLane/releases):
 
-- `DirectLane-v0.2.0-rc.2-windows-portable.zip`: распакуйте архив целиком и запустите `DirectLane/DirectLane.exe`.
-- `DirectLane-v0.2.0-rc.2-windows-single-file.zip`: распакуйте и запустите `DirectLane.exe`. Эта версия может запускаться дольше.
+- `DirectLane-v0.2.0-rc.3-windows-portable.zip`: распакуйте архив целиком и запустите `DirectLane/DirectLane.exe`.
+- `DirectLane-v0.2.0-rc.3-windows-single-file.zip`: распакуйте и запустите `DirectLane.exe`. Эта версия может запускаться дольше.
 
 Windows запросит права администратора для изменения маршрутов. Список доменов хранится в `%LOCALAPPDATA%\DirectLane\domains.json` и не входит в архив. По умолчанию интерфейс на английском; переключатель на русский находится вверху окна. В каталоге 42 сайта, их можно искать по названию или домену.
 
@@ -42,13 +42,13 @@ Windows запросит права администратора для изме
 
 ### Приложения мимо VPN
 
-Маршруты Windows выбирают путь по IP-адресу для всей системы. Для правил по приложениям в сборку DirectLane включён сетевой механизм на основе [TrafikRuler 1.1.0](https://github.com/li4inka/trafik-ruler/releases/tag/1.1.0). Скачивать его отдельно не нужно. Для работы нужен [.NET 8 Desktop Runtime](https://dotnet.microsoft.com/en-us/download/dotnet/8.0).
+Маршруты Windows выбирают путь по IP-адресу для всей системы. Для правил по приложениям DirectLane использует WinDivert из своего процесса: сопоставляет соединение с запущенной программой, меняет IPv4-адрес отправителя и направляет пакет через обычный адаптер. Отдельная программа и .NET не нужны. WinDivert поставляется со сборкой как подписанный системный драйвер.
 
-На вкладке `Приложения` нажмите `Выбрать программу`. В открывшемся окне найдите запущенную программу по названию, заголовку окна или пути. Несколько процессов одного `.exe` показаны одной строкой; при необходимости включите `Показать фоновые процессы`. Для закрытой программы используйте `Обзор .exe`. DirectLane сохранит правило для пути к программе, выберет обычный сетевой адаптер и запустит встроенный механизм в фоне. Выбранное приложение целиком использует обычное соединение; остальные приложения остаются на прежнем маршруте. Для удаления выберите приложение в списке и нажмите `Удалить программу`. После входа в Windows запустите DirectLane и нажмите `Применить правила приложений`, если механизм не запускается автоматически.
+На вкладке `Приложения` нажмите `Выбрать программу`. В открывшемся окне найдите запущенную программу по названию, заголовку окна или пути. Несколько процессов одного `.exe` показаны одной строкой; при необходимости включите `Показать фоновые процессы`. Для закрытой программы используйте `Обзор .exe`. DirectLane сохраняет правило для пути к программе. Перезапустите выбранную программу после добавления правила, чтобы она открыла новые соединения. Для удаления выберите её в списке и нажмите `Удалить программу`. Оставляйте DirectLane открытой: при закрытии окна обработка пакетов прекращается. После нового входа в Windows запустите DirectLane снова; сохранённые правила применятся автоматически.
 
-Правила приложений хранятся в `%LOCALAPPDATA%\DirectLane\domains.json`, а настройки сетевого механизма — в `%APPDATA%\TrafikRuler\settings.json`. DirectLane сохраняет чужие правила в этом файле и создаёт резервную копию перед первым изменением. Он перезапускает работающий механизм при изменении списка. Если экземпляр из другой папки уже запущен, закройте его перед применением правил.
+Правила приложений хранятся в `%LOCALAPPDATA%\DirectLane\domains.json`. Программа не создаёт настройки других сетевых приложений и не запускает отдельный процесс для маршрутизации.
 
-VPN Kill Switch может блокировать прямой трафик. Системные DNS-запросы могут продолжать идти через VPN. Совместимость зависит от VPN-клиента; перед использованием с важным приложением проверьте его внешний IP. Лицензии включённого сетевого механизма указаны в [уведомлении о сторонних компонентах](THIRD_PARTY_NOTICES.md).
+Обход для приложений работает с TCP/UDP по IPv4 и IPv6. Если у обычного адаптера нет IPv6, его соединения для выбранной программы блокируются, чтобы приложение могло использовать IPv4. Системные DNS-запросы могут продолжать идти через VPN. VPN Kill Switch может блокировать прямой трафик. Совместимость зависит от VPN-клиента; проверьте внешний IP выбранной программы. Лицензии библиотек указаны в [уведомлении о сторонних компонентах](THIRD_PARTY_NOTICES.md).
 
 ### Сборка из исходников
 
@@ -58,9 +58,9 @@ VPN Kill Switch может блокировать прямой трафик. С�
 powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1
 ```
 
-Скрипт создаст локальное виртуальное окружение и соберёт `dist-v0.2.0-rc.2\DirectLane\DirectLane.exe` и `dist-single-v0.2.0-rc.2\DirectLane.exe`. Запуск без сборки: `pyw -3 manager.pyw`. Проверка: `py -3 -m unittest discover -p 'test_*.py' -v`.
+Скрипт создаст локальное виртуальное окружение и соберёт `dist-v0.2.0-rc.3\DirectLane\DirectLane.exe` и `dist-single-v0.2.0-rc.3\DirectLane.exe`. Запуск без сборки: `py -3 -m pip install -r requirements-build.txt`, затем `pyw -3 manager.pyw`. Проверка: `py -3 -m unittest discover -p 'test_*.py' -v`.
 
-Исходные файлы сохранены в UTF-8. При запуске из исходников держите `app_routing.py`, `routes.ps1` и `catalog.json` рядом с `manager.pyw`. Сборка и тесты не меняют маршруты.
+Исходные файлы сохранены в UTF-8. При запуске из исходников держите `app_routing.py`, `packet_router.py`, `routes.ps1` и `catalog.json` рядом с `manager.pyw`. Сборка и тесты не меняют маршруты.
 
 ### Лицензия
 
@@ -87,8 +87,8 @@ These are possible use cases, not a compatibility guarantee. The VPN client must
 
 Get an archive from [Releases](https://github.com/greggubarev/DirectLane/releases):
 
-- `DirectLane-v0.2.0-rc.2-windows-portable.zip`: extract the whole archive and run `DirectLane/DirectLane.exe`.
-- `DirectLane-v0.2.0-rc.2-windows-single-file.zip`: extract and run `DirectLane.exe`. This version may start more slowly.
+- `DirectLane-v0.2.0-rc.3-windows-portable.zip`: extract the whole archive and run `DirectLane/DirectLane.exe`.
+- `DirectLane-v0.2.0-rc.3-windows-single-file.zip`: extract and run `DirectLane.exe`. This version may start more slowly.
 
 Windows asks for administrator rights to change routes. The domain list is stored in `%LOCALAPPDATA%\DirectLane\domains.json` and is not included in the archive. The interface starts in English; use the switch at the top of the window to select Russian. The catalog has 42 sites and can be searched by name or domain.
 
@@ -106,13 +106,13 @@ Routes created outside DirectLane appear on the `Existing routes` tab for refere
 
 ### Applications outside the VPN
 
-Windows routes select a path by destination IP for the whole system. For application rules, DirectLane includes a routing engine based on [TrafikRuler 1.1.0](https://github.com/li4inka/trafik-ruler/releases/tag/1.1.0). No separate download is needed. It requires the [.NET 8 Desktop Runtime](https://dotnet.microsoft.com/en-us/download/dotnet/8.0).
+Windows routes select a path by destination IP for the whole system. For application rules, DirectLane uses WinDivert within its own process: it associates a connection with a running program, changes the IPv4 source address, and sends packets through the regular adapter. No separate program or .NET runtime is needed. The build includes the signed WinDivert system driver.
 
-On the `Applications` tab, click `Select program`. In the picker, find a running program by its name, window title, or path. Multiple processes of one `.exe` appear as one row; enable `Show background processes` if needed. Use `Browse .exe` for a program that is not running. DirectLane saves the rule for the executable path, selects the regular network adapter, and starts the included engine in the background. All traffic from the selected program uses the regular connection; other programs keep their previous route. To remove a rule, select the program and click `Remove program`. After signing in to Windows, start DirectLane and click `Apply app rules` if the engine does not start automatically.
+On the `Applications` tab, click `Select program`. Find a running program by name, window title, or path. Multiple processes of one `.exe` appear as one row; enable `Show background processes` if needed. Use `Browse .exe` for a program that is not running. DirectLane saves the rule for the executable path. Restart the selected program after adding the rule so it opens new connections. To remove a rule, select it and click `Remove program`. Keep DirectLane open: packet handling stops when the window closes. Start DirectLane again after signing in to Windows; saved rules apply automatically.
 
-Application rules are stored in `%LOCALAPPDATA%\DirectLane\domains.json`. The engine's settings are stored in `%APPDATA%\TrafikRuler\settings.json`. DirectLane preserves unrelated rules in that file and makes a backup before the first change. It restarts the running engine when you change the list. If an instance from another folder is running, close it before applying rules.
+Application rules are stored in `%LOCALAPPDATA%\DirectLane\domains.json`. DirectLane does not create settings for other routing programs or launch a separate routing process.
 
-A VPN kill switch may block direct traffic. System DNS queries may still use the VPN. Compatibility depends on the VPN client; verify the external IP of an important application before relying on it. See the [third-party notices](THIRD_PARTY_NOTICES.md) for licenses of the included engine.
+Application bypass handles TCP/UDP over IPv4 and IPv6. If the regular adapter has no IPv6 address, IPv6 connections from the selected program are blocked so it can use IPv4. System DNS queries may still use the VPN. A VPN kill switch may block direct traffic. Compatibility depends on the VPN client; verify the selected program's external IP. See the [third-party notices](THIRD_PARTY_NOTICES.md) for library licenses.
 
 ### Build from source
 
@@ -122,9 +122,9 @@ You need Windows 10 or 11, Python 3.14 with `tkinter`, PowerShell 5.1 or newer, 
 powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1
 ```
 
-The script creates a local virtual environment and builds `dist-v0.2.0-rc.2\DirectLane\DirectLane.exe` and `dist-single-v0.2.0-rc.2\DirectLane.exe`. To run without building, use `pyw -3 manager.pyw`. To run the tests, use `py -3 -m unittest discover -p 'test_*.py' -v`.
+The script creates a local virtual environment and builds `dist-v0.2.0-rc.3\DirectLane\DirectLane.exe` and `dist-single-v0.2.0-rc.3\DirectLane.exe`. To run without building, use `py -3 -m pip install -r requirements-build.txt`, then `pyw -3 manager.pyw`. To run the tests, use `py -3 -m unittest discover -p 'test_*.py' -v`.
 
-Source files are UTF-8. Keep `app_routing.py`, `routes.ps1`, and `catalog.json` next to `manager.pyw` when running from source. Building and testing do not change routes.
+Source files are UTF-8. Keep `app_routing.py`, `packet_router.py`, `routes.ps1`, and `catalog.json` next to `manager.pyw` when running from source. Building and testing do not change routes.
 
 ### License
 
