@@ -3,6 +3,7 @@ import struct
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from pydivert.consts import Direction
@@ -94,6 +95,29 @@ class ApplicationRoutingTests(unittest.TestCase):
             router._rewrite(incoming)
             self.assertEqual(incoming.dst_addr, "2001:4860::1")
             self.assertEqual(incoming.interface[0], 99)
+
+    def test_enabling_app_resets_only_its_existing_vpn_tcp_connections(self):
+        router = PacketRouter()
+        router.interface_ip = "192.168.0.78"
+        selected = "c:\\apps\\browser.exe"
+        connections = [
+            SimpleNamespace(pid=123, status="ESTABLISHED",
+                            laddr=SimpleNamespace(ip="10.8.0.2", port=50000),
+                            raddr=SimpleNamespace(ip="1.1.1.1", port=443)),
+            SimpleNamespace(pid=124, status="ESTABLISHED",
+                            laddr=SimpleNamespace(ip="10.8.0.2", port=50001),
+                            raddr=SimpleNamespace(ip="1.1.1.1", port=443)),
+            SimpleNamespace(pid=123, status="ESTABLISHED",
+                            laddr=SimpleNamespace(ip="192.168.0.78", port=50002),
+                            raddr=SimpleNamespace(ip="1.1.1.1", port=443)),
+        ]
+        with (patch("packet_router.psutil.net_connections", return_value=connections),
+              patch.object(router, "_path_for", side_effect=lambda pid: selected if pid == 123 else "other.exe"),
+              patch("packet_router.ctypes.WinDLL") as dll):
+            dll.return_value.SetTcpEntry.return_value = 0
+            router._reset_existing_tcp({selected})
+            self.assertEqual(dll.return_value.SetTcpEntry.call_count, 1)
+            self.assertEqual(router.stats["connections_reset"], 1)
 
 
 if __name__ == "__main__":

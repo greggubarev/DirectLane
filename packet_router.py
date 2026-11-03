@@ -1,14 +1,21 @@
 """In-process IPv4 routing for selected Windows executables."""
 
 import ipaddress
+import ctypes
 from collections import Counter
 from pathlib import Path
+import socket
 import threading
 import time
 
 import psutil
 import pydivert
 from pydivert.consts import Flag, Layer
+
+
+class _TcpRow(ctypes.Structure):
+    _fields_ = [(name, ctypes.c_ulong) for name in
+                ("state", "local_ip", "local_port", "remote_ip", "remote_port")]
 
 
 class PacketRouter:
@@ -29,7 +36,7 @@ class PacketRouter:
         self.stats = Counter()
         self.last_prune = 0
 
-    def configure(self, programs, interface_index, interface_ip, interface_ip6=None):
+    def configure(self, programs, interface_index, interface_ip, interface_ip6=None, reconnect=False):
         paths = {str(Path(path).resolve()).casefold() for path in programs}
         ipaddress.IPv4Address(interface_ip)
         if interface_ip6:
@@ -37,6 +44,7 @@ class PacketRouter:
         with self.lock:
             adapter_changed = (interface_index != self.interface_index or
                                interface_ip != self.interface_ip or interface_ip6 != self.interface_ip6)
+            newly_selected = paths - self.programs
             if adapter_changed and self.network is not None:
                 self.stop()
             changed = paths != self.programs or adapter_changed
@@ -52,6 +60,8 @@ class PacketRouter:
                 self.stop()
                 return
             if self.network is not None:
+                if newly_selected or reconnect:
+                    self._reset_existing_tcp(paths if reconnect else newly_selected)
                 return
             self.last_error = None
             # Socket events carry the PID; network packets alone do not.
@@ -74,6 +84,36 @@ class PacketRouter:
             self.network = network_handle
             threading.Thread(target=self._watch_sockets, daemon=True, name="DirectLane sockets").start()
             threading.Thread(target=self._route_packets, daemon=True, name="DirectLane packets").start()
+            self._reset_existing_tcp(paths)
+
+    def _reset_existing_tcp(self, selected):
+        """Make already running apps reconnect after their bypass rule is enabled."""
+        set_entry = ctypes.WinDLL("iphlpapi").SetTcpEntry
+        set_entry.argtypes = (ctypes.POINTER(_TcpRow),)
+        set_entry.restype = ctypes.c_ulong
+        try:
+            connections = psutil.net_connections(kind="tcp4")
+        except (psutil.Error, OSError) as exc:
+            self.last_error = str(exc)
+            return
+        for conn in connections:
+            if (not conn.pid or conn.status != psutil.CONN_ESTABLISHED or
+                    not conn.laddr or not conn.raddr or
+                    conn.laddr.ip == self.interface_ip or
+                    not ipaddress.ip_address(conn.raddr.ip).is_global or
+                    self._path_for(conn.pid) not in selected):
+                continue
+            row = _TcpRow(12,
+                          int.from_bytes(socket.inet_aton(conn.laddr.ip), "little"),
+                          socket.htons(conn.laddr.port),
+                          int.from_bytes(socket.inet_aton(conn.raddr.ip), "little"),
+                          socket.htons(conn.raddr.port))
+            error = set_entry(ctypes.byref(row))
+            if error == 0:
+                self.stats["connections_reset"] += 1
+            else:
+                self.stats["connection_reset_errors"] += 1
+                self.last_error = f"SetTcpEntry failed: {error}"
 
     def stop(self):
         with self.lock:

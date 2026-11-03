@@ -613,7 +613,7 @@ class Window:
         return tr(message, name=Path(path).name)
 
     def apply_app_rules(self):
-        self.start(lambda: app_routing.sync_rules(load_state(), run_bridge("Snapshot")),
+        self.start(lambda: app_routing.sync_rules(load_state(), run_bridge("Snapshot"), reconnect=True),
                    lambda _: self.reload(tr("Rules applied. Keep DirectLane open and check the program's external IP.")))
 
     def render(self, state, snapshot, notice=""):

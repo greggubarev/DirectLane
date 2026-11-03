@@ -1,5 +1,10 @@
 # История изменений / Changelog
 
+## 0.2.0-rc.4 — 2026-11-03
+
+- При включении обхода для уже запущенного приложения DirectLane сбрасывает его существующие TCP-соединения через VPN. Приложение может подключиться снова через обычный адаптер без перезапуска.
+- Исправлена проверка на Microsoft Edge: после применения правила старые соединения браузера больше не удерживают VPN-маршрут.
+
 ## 0.2.0-rc.3 — 2026-11-03
 
 - Обход для приложений перенесён в процесс DirectLane. Отдельный `TrafikRuler.exe` и .NET больше не используются.
@@ -20,6 +25,11 @@
 - Первый выпуск: обход VPN для выбранных сайтов через маршруты IPv4, каталог, обновление адресов и интерфейс на двух языках.
 
 ## English
+
+### 0.2.0-rc.4 — 2026-11-03
+
+- When bypass is enabled for a running app, DirectLane resets its existing TCP connections through the VPN. The app can reconnect through the regular adapter without restarting.
+- Fixed Microsoft Edge routing after applying a rule: existing browser connections no longer keep using the VPN path.
 
 ### 0.2.0-rc.3 — 2026-11-03
 

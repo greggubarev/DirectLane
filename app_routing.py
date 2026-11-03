@@ -54,12 +54,16 @@ def checked_executable(value):
     return str(path)
 
 
-def sync_rules(state, adapter):
+def sync_rules(state, adapter, reconnect=False):
     apps = state.get("apps", {})
     for path in apps:
         checked_executable(path)
     if apps:
-        ROUTER.configure(apps, adapter["interface_index"], adapter["interface_ip"], adapter.get("interface_ip6"))
+        args = (apps, adapter["interface_index"], adapter["interface_ip"], adapter.get("interface_ip6"))
+        if reconnect:
+            ROUTER.configure(*args, reconnect=True)
+        else:
+            ROUTER.configure(*args)
     else:
         ROUTER.stop()
 

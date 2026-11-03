@@ -23,8 +23,8 @@ DirectLane узнаёт текущие IPv4-адреса сайта через D
 
 Скачайте нужный архив на [странице выпусков](https://github.com/greggubarev/DirectLane/releases):
 
-- `DirectLane-v0.2.0-rc.3-windows-portable.zip`: распакуйте архив целиком и запустите `DirectLane/DirectLane.exe`.
-- `DirectLane-v0.2.0-rc.3-windows-single-file.zip`: распакуйте и запустите `DirectLane.exe`. Эта версия может запускаться дольше.
+- `DirectLane-v0.2.0-rc.4-windows-portable.zip`: распакуйте архив целиком и запустите `DirectLane/DirectLane.exe`.
+- `DirectLane-v0.2.0-rc.4-windows-single-file.zip`: распакуйте и запустите `DirectLane.exe`. Эта версия может запускаться дольше.
 
 Windows запросит права администратора для изменения маршрутов. Список доменов хранится в `%LOCALAPPDATA%\DirectLane\domains.json` и не входит в архив. По умолчанию интерфейс на английском; переключатель на русский находится вверху окна. В каталоге 42 сайта, их можно искать по названию или домену.
 
@@ -44,7 +44,7 @@ Windows запросит права администратора для изме
 
 Маршруты Windows выбирают путь по IP-адресу для всей системы. Для правил по приложениям DirectLane использует WinDivert из своего процесса: сопоставляет соединение с запущенной программой, меняет IPv4-адрес отправителя и направляет пакет через обычный адаптер. Отдельная программа и .NET не нужны. WinDivert поставляется со сборкой как подписанный системный драйвер.
 
-На вкладке `Приложения` нажмите `Выбрать программу`. В открывшемся окне найдите запущенную программу по названию, заголовку окна или пути. Несколько процессов одного `.exe` показаны одной строкой; при необходимости включите `Показать фоновые процессы`. Для закрытой программы используйте `Обзор .exe`. DirectLane сохраняет правило для пути к программе. Перезапустите выбранную программу после добавления правила, чтобы она открыла новые соединения. Для удаления выберите её в списке и нажмите `Удалить программу`. Оставляйте DirectLane открытой: при закрытии окна обработка пакетов прекращается. После нового входа в Windows запустите DirectLane снова; сохранённые правила применятся автоматически.
+На вкладке `Приложения` нажмите `Выбрать программу`. В открывшемся окне найдите запущенную программу по названию, заголовку окна или пути. Несколько процессов одного `.exe` показаны одной строкой; при необходимости включите `Показать фоновые процессы`. Для закрытой программы используйте `Обзор .exe`. DirectLane сохраняет правило для пути к программе. При применении правила существующие TCP-соединения выбранной программы через VPN сбрасываются, чтобы она открыла новые через обычный адаптер. Обновите страницу браузера для проверки. Для удаления выберите её в списке и нажмите `Удалить программу`. Оставляйте DirectLane открытой: при закрытии окна обработка пакетов прекращается. После нового входа в Windows запустите DirectLane снова; сохранённые правила применятся автоматически.
 
 Правила приложений хранятся в `%LOCALAPPDATA%\DirectLane\domains.json`. Программа не создаёт настройки других сетевых приложений и не запускает отдельный процесс для маршрутизации.
 
@@ -58,7 +58,7 @@ Windows запросит права администратора для изме
 powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1
 ```
 
-Скрипт создаст локальное виртуальное окружение и соберёт `dist-v0.2.0-rc.3\DirectLane\DirectLane.exe` и `dist-single-v0.2.0-rc.3\DirectLane.exe`. Запуск без сборки: `py -3 -m pip install -r requirements-build.txt`, затем `pyw -3 manager.pyw`. Проверка: `py -3 -m unittest discover -p 'test_*.py' -v`.
+Скрипт создаст локальное виртуальное окружение и соберёт `dist-v0.2.0-rc.4\DirectLane\DirectLane.exe` и `dist-single-v0.2.0-rc.4\DirectLane.exe`. Запуск без сборки: `py -3 -m pip install -r requirements-build.txt`, затем `pyw -3 manager.pyw`. Проверка: `py -3 -m unittest discover -p 'test_*.py' -v`.
 
 Исходные файлы сохранены в UTF-8. При запуске из исходников держите `app_routing.py`, `packet_router.py`, `routes.ps1` и `catalog.json` рядом с `manager.pyw`. Сборка и тесты не меняют маршруты.
 
@@ -87,8 +87,8 @@ These are possible use cases, not a compatibility guarantee. The VPN client must
 
 Get an archive from [Releases](https://github.com/greggubarev/DirectLane/releases):
 
-- `DirectLane-v0.2.0-rc.3-windows-portable.zip`: extract the whole archive and run `DirectLane/DirectLane.exe`.
-- `DirectLane-v0.2.0-rc.3-windows-single-file.zip`: extract and run `DirectLane.exe`. This version may start more slowly.
+- `DirectLane-v0.2.0-rc.4-windows-portable.zip`: extract the whole archive and run `DirectLane/DirectLane.exe`.
+- `DirectLane-v0.2.0-rc.4-windows-single-file.zip`: extract and run `DirectLane.exe`. This version may start more slowly.
 
 Windows asks for administrator rights to change routes. The domain list is stored in `%LOCALAPPDATA%\DirectLane\domains.json` and is not included in the archive. The interface starts in English; use the switch at the top of the window to select Russian. The catalog has 42 sites and can be searched by name or domain.
 
@@ -108,7 +108,7 @@ Routes created outside DirectLane appear on the `Existing routes` tab for refere
 
 Windows routes select a path by destination IP for the whole system. For application rules, DirectLane uses WinDivert within its own process: it associates a connection with a running program, changes the IPv4 source address, and sends packets through the regular adapter. No separate program or .NET runtime is needed. The build includes the signed WinDivert system driver.
 
-On the `Applications` tab, click `Select program`. Find a running program by name, window title, or path. Multiple processes of one `.exe` appear as one row; enable `Show background processes` if needed. Use `Browse .exe` for a program that is not running. DirectLane saves the rule for the executable path. Restart the selected program after adding the rule so it opens new connections. To remove a rule, select it and click `Remove program`. Keep DirectLane open: packet handling stops when the window closes. Start DirectLane again after signing in to Windows; saved rules apply automatically.
+On the `Applications` tab, click `Select program`. Find a running program by name, window title, or path. Multiple processes of one `.exe` appear as one row; enable `Show background processes` if needed. Use `Browse .exe` for a program that is not running. DirectLane saves the rule for the executable path. When applying the rule, it resets the selected program's existing TCP connections through the VPN so it can open new ones through the regular adapter. Refresh the browser page to check. To remove a rule, select it and click `Remove program`. Keep DirectLane open: packet handling stops when the window closes. Start DirectLane again after signing in to Windows; saved rules apply automatically.
 
 Application rules are stored in `%LOCALAPPDATA%\DirectLane\domains.json`. DirectLane does not create settings for other routing programs or launch a separate routing process.
 
@@ -122,7 +122,7 @@ You need Windows 10 or 11, Python 3.14 with `tkinter`, PowerShell 5.1 or newer, 
 powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1
 ```
 
-The script creates a local virtual environment and builds `dist-v0.2.0-rc.3\DirectLane\DirectLane.exe` and `dist-single-v0.2.0-rc.3\DirectLane.exe`. To run without building, use `py -3 -m pip install -r requirements-build.txt`, then `pyw -3 manager.pyw`. To run the tests, use `py -3 -m unittest discover -p 'test_*.py' -v`.
+The script creates a local virtual environment and builds `dist-v0.2.0-rc.4\DirectLane\DirectLane.exe` and `dist-single-v0.2.0-rc.4\DirectLane.exe`. To run without building, use `py -3 -m pip install -r requirements-build.txt`, then `pyw -3 manager.pyw`. To run the tests, use `py -3 -m unittest discover -p 'test_*.py' -v`.
 
 Source files are UTF-8. Keep `app_routing.py`, `packet_router.py`, `routes.ps1`, and `catalog.json` next to `manager.pyw` when running from source. Building and testing do not change routes.
 

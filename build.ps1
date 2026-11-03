@@ -1,6 +1,6 @@
 $ErrorActionPreference = 'Stop'
 Set-Location -LiteralPath $PSScriptRoot
-$releaseVersion = 'v0.2.0-rc.3'
+$releaseVersion = 'v0.2.0-rc.4'
 $portableDist = "dist-$releaseVersion"
 $singleDist = "dist-single-$releaseVersion"
 
